@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Student Result System</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #0f1117; --surface: #1a1d27; --card: #22263a; --border: #2e3250;
+      --accent: #6c8aff; --accent2: #a78bfa; --pass: #34d399; --fail: #f87171;
+      --text: #e2e6ff; --muted: #7b82a8; --radius: 12px;
+    }
+    body {
+      background: var(--bg); color: var(--text);
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh; display: flex; flex-direction: column;
+      align-items: center; padding: 40px 16px 60px;
+    }
+    header { text-align: center; margin-bottom: 36px; }
+    header h1 {
+      font-size: 2rem; font-weight: 700;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    header p { color: var(--muted); margin-top: 6px; font-size: 0.9rem; }
+
+    #stats-bar { display: flex; gap: 12px; margin-bottom: 28px; flex-wrap: wrap; justify-content: center; }
+    .stat-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 14px 22px; text-align: center; min-width: 110px;
+    }
+    .stat-card .val { font-size: 1.6rem; font-weight: 700; color: var(--accent); }
+    .stat-card .lbl { font-size: 0.72rem; color: var(--muted); margin-top: 2px; text-transform: uppercase; letter-spacing: 0.5px; }
+
+    .tabs {
+      display: flex; gap: 6px; background: var(--surface);
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 6px; margin-bottom: 24px;
+    }
+    .tab-btn {
+      background: none; border: none; color: var(--muted);
+      padding: 9px 20px; border-radius: 8px; cursor: pointer;
+      font-size: 0.88rem; font-weight: 500; transition: all 0.2s;
+    }
+    .tab-btn:hover { color: var(--text); background: var(--card); }
+    .tab-btn.active { color: var(--text); background: var(--card); box-shadow: 0 0 0 1px var(--border); }
+
+    .panel { display: none; width: 100%; max-width: 620px; }
+    .panel.active { display: block; }
+
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px; }
+    .card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 20px; }
+
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.4px; }
+    input[type="text"], input[type="number"] {
+      width: 100%; background: var(--card); border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text); padding: 10px 14px;
+      font-size: 0.95rem; outline: none; transition: border-color 0.2s;
+    }
+    input:focus { border-color: var(--accent); }
+
+    .btn { display: inline-flex; align-items: center; gap: 6px; padding: 10px 22px; border-radius: 8px; border: none; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: opacity 0.15s; }
+    .btn:active { opacity: 0.8; }
+    .btn-primary { background: var(--accent); color: #fff; }
+    .btn-ghost   { background: var(--card); color: var(--text); border: 1px solid var(--border); }
+
+    #toast {
+      position: fixed; bottom: 28px; left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 10px; padding: 12px 22px; font-size: 0.88rem;
+      transition: transform 0.3s ease; z-index: 99; white-space: nowrap;
+    }
+    #toast.show { transform: translateX(-50%) translateY(0); }
+    #toast.success { border-color: var(--pass); color: var(--pass); }
+    #toast.error   { border-color: var(--fail); color: var(--fail); }
+    #toast.info    { border-color: var(--accent); color: var(--accent); }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    thead th { text-align: left; color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.4px; padding: 0 0 10px; border-bottom: 1px solid var(--border); }
+    tbody tr { border-bottom: 1px solid var(--border); }
+    tbody tr:last-child { border-bottom: none; }
+    tbody td { padding: 12px 0; vertical-align: middle; }
+
+    .grade-badge { display: inline-block; padding: 2px 10px; border-radius: 6px; font-size: 0.8rem; font-weight: 700; }
+    .pass-badge { background: rgba(52,211,153,.15); color: var(--pass); }
+    .fail-badge { background: rgba(248,113,113,.15); color: var(--fail); }
+
+    .delete-btn {
+      background: none; border: 1px solid var(--border); color: var(--muted);
+      border-radius: 6px; padding: 3px 10px; font-size: 0.78rem; cursor: pointer; transition: all 0.15s;
+    }
+    .delete-btn:hover { border-color: var(--fail); color: var(--fail); }
+
+    #result-box {
+      display: none; margin-top: 20px; padding: 20px;
+      border-radius: var(--radius); text-align: center; border: 1px solid var(--border);
+    }
+    #result-box.pass { border-color: var(--pass); background: rgba(52,211,153,.05); }
+    #result-box.fail { border-color: var(--fail); background: rgba(248,113,113,.05); }
+    #result-box .big { font-size: 2.4rem; font-weight: 800; }
+    #result-box .info { color: var(--muted); margin-top: 6px; font-size: 0.88rem; }
+
+    .progress-wrap { background: var(--card); border-radius: 6px; height: 8px; margin-top: 12px; overflow: hidden; }
+    .progress-bar  { height: 100%; border-radius: 6px; transition: width 0.6s ease; }
+    .pass .progress-bar { background: var(--pass); }
+    .fail .progress-bar { background: var(--fail); }
+
+    .empty-state { text-align: center; color: var(--muted); padding: 32px 0; font-size: 0.9rem; }
+    .search-wrap { position: relative; margin-bottom: 16px; }
+    .search-wrap input { padding-left: 36px; }
+    .search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🎓 Student Result System</h1>
+  <p>Manage students, marks, and results — all in one place.</p>
+</header>
+
+<div id="stats-bar">
+  <div class="stat-card"><div class="val" id="stat-total">0</div><div class="lbl">Total</div></div>
+  <div class="stat-card"><div class="val" id="stat-pass" style="color:var(--pass)">0</div><div class="lbl">Passed</div></div>
+  <div class="stat-card"><div class="val" id="stat-fail" style="color:var(--fail)">0</div><div class="lbl">Failed</div></div>
+  <div class="stat-card"><div class="val" id="stat-avg">—</div><div class="lbl">Avg Marks</div></div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" onclick="switchTab('add', this)">➕ Add Student</button>
+  <button class="tab-btn"        onclick="switchTab('view', this)">📋 View All</button>
+  <button class="tab-btn"        onclick="switchTab('check', this)">🔍 Check Result</button>
+</div>
+
+<!-- ADD -->
+<div class="panel active" id="panel-add">
+  <div class="card">
+    <h2>➕ Add / Update Student</h2>
+    <div class="form-group">
+      <label>Student Name</label>
+      <input type="text" id="add-name" placeholder="e.g. Rahul Sharma" />
+    </div>
+    <div class="form-group">
+      <label>Marks (0 – 100)</label>
+      <input type="number" id="add-marks" placeholder="e.g. 78" min="0" max="100" />
+    </div>
+    <button class="btn btn-primary" onclick="addStudent()">Save Student</button>
+  </div>
+</div>
+
+<!-- VIEW -->
+<div class="panel" id="panel-view">
+  <div class="card">
+    <h2>📋 All Students</h2>
+    <div class="search-wrap">
+      <span class="search-icon">🔎</span>
+      <input type="text" id="search-input" placeholder="Search by name…" oninput="filterTable()" />
+    </div>
+    <div id="table-wrap"><div class="empty-state">No students added yet.</div></div>
+    <div style="margin-top:14px; text-align:right;">
+      <button class="btn btn-ghost" onclick="loadStudents()">🔄 Refresh</button>
+    </div>
+  </div>
+</div>
+
+<!-- CHECK -->
+<div class="panel" id="panel-check">
+  <div class="card">
+    <h2>🔍 Check Result</h2>
+    <div class="form-group">
+      <label>Student Name</label>
+      <input type="text" id="check-name" placeholder="e.g. Rahul Sharma" />
+    </div>
+    <button class="btn btn-primary" onclick="checkResult()">Check</button>
+    <div id="result-box">
+      <div class="big" id="res-result"></div>
+      <div class="info" id="res-info"></div>
+      <div class="progress-wrap"><div class="progress-bar" id="res-bar"></div></div>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  function switchTab(tab, btn) {
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('panel-' + tab).classList.add('active');
+    btn.classList.add('active');
+    if (tab === 'view') loadStudents();
+  }
+
+  let toastTimer;
+  function showToast(msg, type = 'info') {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'show ' + type;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3200);
+  }
+
+  function updateStats(students) {
+    const total = students.length;
+    const pass  = students.filter(s => s.marks >= 40).length;
+    const avg   = total ? Math.round(students.reduce((a, s) => a + s.marks, 0) / total) : null;
+    document.getElementById('stat-total').textContent = total;
+    document.getElementById('stat-pass').textContent  = pass;
+    document.getElementById('stat-fail').textContent  = total - pass;
+    document.getElementById('stat-avg').textContent   = avg !== null ? avg : '—';
+  }
+
+  async function addStudent() {
+    const name  = document.getElementById('add-name').value.trim();
+    const marks = document.getElementById('add-marks').value;
+    if (!name)  { showToast('Please enter a name.', 'error'); return; }
+    if (!marks) { showToast('Please enter marks.', 'error'); return; }
+
+    const res  = await fetch('/api/students', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, marks: Number(marks) })
+    });
+    const data = await res.json();
+    if (res.ok) {
+      showToast(data.message, 'success');
+      document.getElementById('add-name').value  = '';
+      document.getElementById('add-marks').value = '';
+      fetchStats();
+    } else {
+      showToast(data.error, 'error');
+    }
+  }
+
+  let allStudents = [];
+
+  async function loadStudents() {
+    const res   = await fetch('/api/students');
+    allStudents = await res.json();
+    updateStats(allStudents);
+    renderTable(allStudents);
+  }
+
+  async function fetchStats() {
+    const res  = await fetch('/api/students');
+    const data = await res.json();
+    updateStats(data);
+  }
+
+  function getGrade(m) {
+    if (m>=90) return 'A+'; if (m>=80) return 'A';
+    if (m>=70) return 'B';  if (m>=60) return 'C';
+    if (m>=50) return 'D';  if (m>=40) return 'E'; return 'F';
+  }
+
+  function renderTable(students) {
+    const wrap = document.getElementById('table-wrap');
+    if (!students.length) { wrap.innerHTML = '<div class="empty-state">No students found.</div>'; return; }
+    const rows = students.map(s => {
+      const pass = s.marks >= 40;
+      return `<tr>
+        <td><strong>${s.name}</strong></td>
+        <td>${s.marks}</td>
+        <td><span class="grade-badge ${pass?'pass':'fail'}-badge">${getGrade(s.marks)}</span></td>
+        <td><span class="grade-badge ${pass?'pass':'fail'}-badge">${pass?'Pass':'Fail'}</span></td>
+        <td><button class="delete-btn" onclick="deleteStudent('${s.name.replace(/'/g,"\\'")}')">Delete</button></td>
+      </tr>`;
+    }).join('');
+    wrap.innerHTML = `<table>
+      <thead><tr><th>Name</th><th>Marks</th><th>Grade</th><th>Result</th><th></th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+  }
+
+  function filterTable() {
+    const q = document.getElementById('search-input').value.toLowerCase();
+    renderTable(allStudents.filter(s => s.name.toLowerCase().includes(q)));
+  }
+
+  async function deleteStudent(name) {
+    if (!confirm(`Delete "${name}"?`)) return;
+    const res  = await fetch(`/api/students/${encodeURIComponent(name)}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (res.ok) { showToast(data.message, 'success'); loadStudents(); }
+    else        { showToast(data.error, 'error'); }
+  }
+
+  async function checkResult() {
+    const name = document.getElementById('check-name').value.trim();
+    if (!name) { showToast('Enter a student name.', 'error'); return; }
+
+    const res  = await fetch(`/api/students/${encodeURIComponent(name)}/result`);
+    const data = await res.json();
+    const box  = document.getElementById('result-box');
+
+    if (!res.ok) { showToast(data.error, 'error'); box.style.display = 'none'; return; }
+
+    box.style.display = 'block';
+    box.className = data.passed ? 'pass' : 'fail';
+    document.getElementById('res-result').textContent = `${data.passed ? '✅' : '❌'} ${data.result}  (Grade: ${data.grade})`;
+    document.getElementById('res-info').textContent   = `${data.name} scored ${data.marks} / 100`;
+    document.getElementById('res-bar').style.width    = data.marks + '%';
+  }
+
+  document.getElementById('add-marks').addEventListener('keydown',  e => e.key === 'Enter' && addStudent());
+  document.getElementById('check-name').addEventListener('keydown', e => e.key === 'Enter' && checkResult());
+
+  fetchStats();
+</script>
+</body>
+</html>
