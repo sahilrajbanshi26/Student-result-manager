@@ -1,0 +1,5 @@
+this first point is what use in that project :
+    1 conditional- to implement logic 
+    2 loops- menu system
+    3 dictionary- for store 
+
