@@ -42,7 +42,7 @@ while True:
         print("exiting....")
         break
     else:
-        print ("hey wrong number bro")
+        print ("you are trying wrong no. check please")
 
 
 
